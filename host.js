@@ -462,6 +462,12 @@
         "application/json");
       return;
     }
+    var model = window.__PS4_MODEL;
+    if (!model || !/^(pro|slim|fat)$/.test(model.id) || window.__MODEL_LOADER_STARTED !== true) {
+      reply(200, JSON.stringify({ ok: false, why: "Select Pro / Slim / Fat and start the loader first." }), "application/json");
+      return;
+    }
+    jb.model = model.id;
     var from = 1;
     var m = /[?&]from=(\d+)/.exec(String(url));
     if (m) from = Math.max(1, Math.min(JB_STAGES.length, parseInt(m[1], 10)));
@@ -475,7 +481,9 @@
     jb.from = from;
     /* the previous run's log stays on screen until the new run writes its
        first checkpoint (feedAdd / clearSaved on the first AA line) */
-    try { noteRunStart(hhmmss() + " build " + (window.__BUILD || "?") + " run started"); } catch (e) { }
+    try { noteRunStart(hhmmss() + " build " + (window.__BUILD || "?") +
+      " model " + model.id + " run started"); } catch (e) { }
+    feedAdd("log", "MODEL  " + model.label + " (manual) / shared own 8 MiB buffer / no foreign DMEM release");
     reply(200, JSON.stringify({ ok: true, state: "running", from: from, total: JB_STAGES.length }),
       "application/json");
     jbRun(from);
@@ -486,7 +494,7 @@
     var j = {
       state: jb.state, step: jb.step, total: jb.total, phase: jb.phase,
       ok: jb.ok, err: jb.err, steps: jb.steps.slice(), started: jb.started,
-      from: jb.from
+      from: jb.from, model: jb.model || (window.__PS4_MODEL && window.__PS4_MODEL.id) || null
     };
     var age = HOST.lastPoll ? Date.now() - HOST.lastPoll : null;
     j.page_alive = !!(age !== null && age < 32000);

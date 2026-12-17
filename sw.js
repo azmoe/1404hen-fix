@@ -13,8 +13,11 @@
  */
 "use strict";
 
-var VERSION = "fw1404-7e706e2ef362"; // @bump-version
-var CACHE = VERSION;
+var VERSION = "fw1404-ba8eb4078e1a"; // @bump-version
+/* Site-specific namespace: a model test site must never clear the original
+   host's caches on the same github.io origin. */
+var CACHE_PREFIX = "fw1404-site-" + encodeURIComponent(self.location.pathname.replace(/[^\/]*$/, "")) + "-";
+var CACHE = CACHE_PREFIX + VERSION;
 
 var ASSETS = [
   "./",
@@ -60,7 +63,7 @@ self.addEventListener("activate", function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (key) {
-        if (key.indexOf("fw1404-") === 0 && key !== CACHE) return caches.delete(key);
+        if (key.indexOf(CACHE_PREFIX) === 0 && key !== CACHE) return caches.delete(key);
         return null;
       }));
     }).then(function () {

@@ -58,7 +58,6 @@ const SW_VERSION_RE = /^var VERSION = "[^"]*"; \/\/ @bump-version$/m;
    changed sha256 lines are what triggers the re-download. */
 const PAGE_RULES = [
   [/(<script[^>]*\bsrc="\.\/host\.js)\?v=[^"]*(")/, "?v="],
-  [/(m\.src="\.\/chain_afunix\.js)\?v=[^"]*(")/, "?v="],
 ];
 /* Files the page requests with ?v=<build>; the manifest lists them under
    that exact URL so AppCache still caches them (AppCache matches URLs
@@ -77,7 +76,7 @@ function checkPage(page, norm) {
   const need = [
     'manifest="cache.appcache"',
     'src="./host.js?v=__BUILD__"',
-    'm.src="./chain_afunix.js?v=__BUILD__"',
+    'm.src="./chain_afunix.js?v="+window.__BUILD',
     'var BUILD = "__BUILD__"; // @bump-build',
   ];
   for (const s of need) {
@@ -93,6 +92,15 @@ function sha256(data) {
 }
 function read(rel) {
   return readFileSync(join(ROOT, rel));
+}
+
+/* The model UI is canonical in index.html; regenerate both legacy aliases
+   so old links expose exactly the same startup configuration. */
+const canonicalPage = readFileSync(join(ROOT, "index.html"), "utf8");
+for (const alias of ["h.html", "lite.html"]) {
+  if (readFileSync(join(ROOT, alias), "utf8") !== canonicalPage) {
+    writeFileSync(join(ROOT, alias), canonicalPage, "utf8");
+  }
 }
 
 /* ---- sanity: markers must exist -------------------------------------- */

@@ -54,7 +54,7 @@
             ready: false, started: false, entry: 0, chunks: 0 };
   window.H4 = H;
 
-  var URL4 = "/patches/goldhen_1404.bin";
+  var URL4 = "patches/goldhen_1404.bin";
   var WANT_BYTES = 324984, WANT_ENTRY = 0x16ab, CH = 0x10000;
   var WANT_CHUNKS = 5, WANT_SUM = 0x026387a2;
   var WANT_SHA = "7d5985ae6ffd22d66f2a25dd56d0ce3212f87fdd4e67bd7d309401bba2991870";
@@ -90,14 +90,21 @@
                    a.push(s.charCodeAt(i) & 0xff); return a; }
 
   H.load = function () {
-    var x = new XMLHttpRequest();
-    x.open("GET", URL4 + "?v=" + (+new Date()), false);
-    x.overrideMimeType("text/plain; charset=x-user-defined");
-    x.send(null);
-    var t = x.responseText, n = t.length;
-    var b = new Uint8Array(n);
-    for (var i = 0; i < n; i++) b[i] = t.charCodeAt(i) & 0xff;
-    H.bin = b;
+    var pre = window.__H4_PAYLOAD, b, n, source;
+    if (pre && pre.url === URL4 && pre.bytes instanceof Uint8Array && pre.bytes.length === WANT_BYTES) {
+      b = pre.bytes; n = b.length; source = "preloaded-arraybuffer";
+    } else {
+      // Fallback for direct stage use; normal model UI always preloads.
+      var x = new XMLHttpRequest();
+      x.open("GET", URL4 + "?v=" + (+new Date()), false);
+      x.overrideMimeType("text/plain; charset=x-user-defined");
+      x.send(null);
+      if (x.status !== 200) return JSON.stringify({ step: "load", passed: false, error: "http " + x.status });
+      var t = x.responseText; n = t.length; b = new Uint8Array(n);
+      for (var i = 0; i < n; i++) b[i] = t.charCodeAt(i) & 0xff;
+      source = "xhr-fallback";
+    }
+    H.bin = b; H.source = source;
     var rel = (b[1] | (b[2] << 8) | (b[3] << 16) | (b[4] << 24)) | 0;
     H.entry = (5 + rel) >>> 0;
     H.chunks = Math.ceil(n / CH);
@@ -130,7 +137,7 @@
       + " gates " + (Object.keys(g).length - fails.length) + "/"
       + Object.keys(g).length
       + (fails.length ? ("  FAILED: " + fails.join(",")) : "  ALL PASS"));
-    return JSON.stringify({ step: "load", payload: "goldhen", bytes: n, head: head,
+    return JSON.stringify({ step: "load", payload: "goldhen", source: source, bytes: n, head: head,
       entry: "0x" + H.entry.toString(16), chunks: H.chunks,
       sum: "0x" + sum.toString(16), gates: g, failed: fails,
       passed: H.gatesPassed, sha_expected: WANT_SHA });

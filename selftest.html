@@ -12,6 +12,11 @@
 <body>
 <h3>host.js selftest (fake console, no PS4)</h3>
 <pre id="r">running...</pre>
+<script>
+/* Fixture only: selftest has no primitive loader and uses fake console results. */
+window.__PS4_MODEL={id:"pro",label:"PS4 Pro",source:"selftest"};
+window.__MODEL_LOADER_STARTED=true;
+</script>
 <script src="./host.js"></script>
 <script>
 /* Simulates the console side (chain_afunix.js REPL protocol) against the

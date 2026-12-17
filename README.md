@@ -1,4 +1,35 @@
-# 1404hen - one-button HEN for PS4 firmware 14.04
+# 1404hen - model compatibility test for PS4 firmware 14.04
+
+## Isolated model-compat build
+
+This worktree is `fix/model-compat`, based on `0520f4f`. At the user's
+explicit request, this build targets the existing `azmoe/1404hen-fix` main
+branch and Pages URL: https://azmoe.github.io/1404hen-fix/ . The original
+`azmoe/1404hen` source worktree is unchanged. This is a model compatibility
+test build, not a hardware-verified PS4 Pro kernel fix.
+
+1. On a PS4 with firmware 14.04, choose **PS4 Pro**, **PS4 Slim**, or
+   **PS4 Fat / Original**. Selection is manual; it does not spoof firmware.
+2. Press **START LOADER**. The page saves the selection and preloads GoldHEN
+   as an ArrayBuffer before importing the primitive module.
+3. Wait for **JB**, then press it once. Do not reload during the run.
+
+Memory optimizations are adapted from B33goldhen/b33goldhen at `8d79031`:
+three sequential eviction users share one own 8 MiB buffer instead of three
+allocations, and H4.load shares the preloaded payload bytes. Original payload
+allowlist, eight gates, kernel geometry, and offsets remain intact. The
+reference repository's manual foreign-DMEM release experiment is not included.
+These optimizations do not establish that the previously failing Pro gate works.
+
+Checks: `node tools/model-compat-test.mjs` and `node tools/preflight-sim.mjs`.
+Both are software simulations, not console hardware tests. Build with
+`node tools/bump-cache.mjs`; it regenerates both legacy HTML aliases.
+For local preview: `node tools/serve.mjs --host 127.0.0.1 --port 1992`.
+Release target authorized on 2026-12-18: existing `1404hen-fix` main/root.
+Previous live commit (rollback reference): `0520f4f57c135ed529ba280c082a93c417829ce7`.
+Keep the separate `1404hen-pro-diag` text/map diagnostic site unchanged.
+
+## Inherited host notes
 
 Serves one page to the PS4 browser. Press **JB** and the page walks the
 console through eight gated commands - a read-only preflight followed by the

@@ -328,6 +328,14 @@
   //   (P4 measured freeB 4->0 that way) and only then closed.
   // =====================================================================
   var r = {}, CKN = 0;
+  // Memory-only compatibility optimization, adapted from B33goldhen's
+  // b33EvictAlloc (reference commit 8d79031). All three sequential users
+  // stream the same own 8 MiB buffer; no DMEM geometry or pool logic changes.
+  var modelEvictBuffer = null;
+  function modelEvictAlloc(){
+    if (!modelEvictBuffer) modelEvictBuffer = alloc(8 * 1024 * 1024);
+    return modelEvictBuffer;
+  }
   function CK(tag, detail){
     CKN++;
     try {
@@ -1096,7 +1104,7 @@
   var sr = { ran: false, recs: [], done: {}, VERDICT: "NOT-RUN", SAFE: false };
   var srEV = null;
   var srEvict = function () {
-    if (!srEV) srEV = alloc(8 * 1024 * 1024);
+    if (!srEV) srEV = modelEvictAlloc();
     var u8 = srEV.u8, acc = 0;
     for (var q1 = 0; q1 < u8.length; q1 += 64) acc += u8[q1];
     for (var q2 = 0; q2 < u8.length; q2 += 64) u8[q2] = 1;
@@ -2926,7 +2934,7 @@
                     // all along and a stale clean line was answering.
                     RA.DX.cache = { uid_immediate: RA.ROOT.uid_after };
                     try {
-                      var EVB = alloc(8 * 1024 * 1024);
+                      var EVB = modelEvictAlloc();
                       var ev8 = EVB.u8, evs = 0;
                       for (var ei = 0; ei < ev8.length; ei += 64) evs += ev8[ei];
                       for (var ej = 0; ej < ev8.length; ej += 64) ev8[ej] = 1;
@@ -3818,7 +3826,7 @@
                   //    while a stale clean line kept answering, so a
                   //    read-back before the eviction proves nothing.
                   try {
-                    var KEV = alloc(8 * 1024 * 1024);
+                    var KEV = modelEvictAlloc();
                     var kv8 = KEV.u8, kvs = 0;
                     for (var kxKi = 0; kxKi < kv8.length; kxKi += 64)
                       kvs += kv8[kxKi];
