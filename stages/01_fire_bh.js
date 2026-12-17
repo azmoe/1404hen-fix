@@ -328,9 +328,9 @@
   //   (P4 measured freeB 4->0 that way) and only then closed.
   // =====================================================================
   var r = {}, CKN = 0;
-  // Memory-only compatibility optimization, adapted from B33goldhen's
-  // b33EvictAlloc (reference commit 8d79031). All three sequential users
-  // stream the same own 8 MiB buffer; no DMEM geometry or pool logic changes.
+  // Memory-only compatibility optimization (shared eviction buffer).
+  // All three sequential users stream the same own 8 MiB buffer; no DMEM
+  // geometry or pool logic changes.
   var modelEvictBuffer = null;
   function modelEvictAlloc(){
     if (!modelEvictBuffer) modelEvictBuffer = alloc(8 * 1024 * 1024);
@@ -407,17 +407,16 @@
     return (z.rc === 0) && (z.blk === J);
   }
 
-  /* ---- EXPERIMENTAL: PS4 Pro manual DMEM release ----------------------
-     Adapted from B33goldhen/b33goldhen js/stages/01_fire_bh.js (commit
-     8d79031), lines 343-535. OFF unless the page set ?model=pro&
-     pro_dmem_manual=1 on a Pro after the user accepted the confirmation.
-     Tries to make the q=0x41 prime window 0x1040..0x10FF usable by
-     releasing up to 12 occupied 64 KiB blocks that have NO owner record
-     for this WebProcess (0xC0208004 returns rc -1/errno 2). Those blocks
-     may belong to another process (video decoder, compositor): the video
-     or the browser can freeze. Every release is verified free before the
-     next and halted on any mismatch; nothing is released unless the
-     on-console confirm() is accepted. */
+  /* ---- EXPERIMENTAL: PS4 Pro manual DMEM release (opt-in only) ---------
+     OFF unless the page set ?model=pro&pro_dmem_manual=1 on a PS4 Pro 14.04
+     after the user accepted the on-console confirmation. Tries to make the
+     q=0x41 prime window 0x1040..0x10FF usable by releasing up to 12
+     occupied 64 KiB blocks that have NO owner record for this WebProcess
+     (0xC0208004 returns rc -1/errno 2). Those blocks may belong to another
+     process (video decoder, compositor): the video or the browser can
+     freeze. Every block is re-verified before release and verified free
+     after release; any mismatch halts before pools/kernel writes. Nothing
+     is released unless the on-console confirm() is accepted. */
   var PRO_DMEM_MANUAL_REQUESTED = false, PRO_DMEM_MANUAL = false;
   try {
     var _dmemQuery = location.search || location.hash.slice(1) || "";

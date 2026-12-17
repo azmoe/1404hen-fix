@@ -14,29 +14,25 @@ test build, not a hardware-verified PS4 Pro kernel fix.
    as an ArrayBuffer before importing the primitive module.
 3. Wait for **JB**, then press it once. Do not reload during the run.
 
-Memory optimizations are adapted from B33goldhen/b33goldhen at `8d79031`:
-three sequential eviction users share one own 8 MiB buffer instead of three
-allocations, and H4.load shares the preloaded payload bytes. Original payload
-allowlist, eight gates, kernel geometry, and offsets remain intact.
+Memory optimizations: three sequential eviction users share one own 8 MiB
+buffer instead of three allocations, and H4.load shares the preloaded payload
+bytes. Original payload allowlist, eight gates, kernel geometry, and offsets
+remain intact.
 
-**Experimental Pro DMEM release (`exp/pro-dmem-test`, build
-`fw1404-064d2207c3ab`).** This branch adds B33's manual foreign-DMEM release
-experiment for PS4 Pro 14.04, OFF by default. After choosing **PS4 Pro**, the
+**Experimental Pro DMEM release (build below).** After choosing **PS4 Pro** the
 page shows a red **RUN PRO DMEM TEST (experimental)** button. It first asks an
-on-console confirmation, then sets `?model=pro&pro_dmem_manual=1`. In stage 01
-the experiment tries to make 12 consecutive blocks of the q=0x41 prime window
+on-console confirmation, then sets `?model=pro&pro_dmem_manual=1`. Stage 01
+tries to make 12 consecutive blocks of the q=0x41 prime window
 (0x1040..0x10FF) free by releasing up to 12 occupied 64 KiB blocks that have
-NO owner record for this WebProcess (`0xC0208004` returns rc -1/errno 2). Those
-blocks may belong to another process (video decoder, compositor), so the video
-or browser can freeze and the console may need a reboot. Every block is
-re-verified before release, and every release is verified free; any mismatch
-halts before pools/kernel writes. If q=0x41 already has 12 consecutive free
-blocks, nothing is released. The on-console `confirm()` is required: cancel
-means no release. This path is adapted from B33 `js/stages/01_fire_bh.js`
-lines 343-535 and has not been hardware-tested on this fork. Typical Pro
-indicator: log `AA3-PRO-DMEM-MANUAL-READY`, then per-block
-`AA*-PRO-DMEM-MANUAL-RELEASED`, then `AA*-PRO-DMEM-MANUAL-DONE`, then the
-normal planner on the fresh map. SKIP lines mean the experiment did not run.
+NO owner record for this WebProcess (`0xC0208004` returns rc -1/errno 2).
+Those blocks may belong to another process (video decoder, compositor), so the
+video or browser can freeze and the console may need a reboot. Every block is
+re-verified before release and verified free after release; any mismatch halts
+before pools/kernel writes. If q=0x41 already has 12 consecutive free blocks,
+nothing is released. The on-console `confirm()` is required: cancel means no
+release. Not hardware-tested. Log tags: `PRO-DMEM-MANUAL-READY` -> per-block
+`PRO-DMEM-MANUAL-RELEASED` -> `PRO-DMEM-MANUAL-DONE`, then the normal planner.
+SKIP lines mean the experiment did not run.
 
 Checks: `node tools/model-compat-test.mjs` and `node tools/preflight-sim.mjs`.
 Both are software simulations, not console hardware tests. Build with

@@ -13,7 +13,7 @@
  */
 "use strict";
 
-var VERSION = "fw1404-064d2207c3ab"; // @bump-version
+var VERSION = "fw1404-af044413ace3"; // @bump-version
 /* Site-specific namespace: a model test site must never clear the original
    host's caches on the same github.io origin. */
 var CACHE_PREFIX = "fw1404-site-" + encodeURIComponent(self.location.pathname.replace(/[^\/]*$/, "")) + "-";

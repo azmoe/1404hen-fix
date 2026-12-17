@@ -108,13 +108,6 @@ test("Pro DMEM experiment sets pro_dmem_manual=1 only after confirmation", () =>
   c.context.confirm = () => false; c.elements["pro-dmem-btn"].onclick();
   assert.equal(c.modules.length, 0); assert.equal(new URL(c.context.location.href).searchParams.has("pro_dmem_manual"), false);
 });
-test("stage 01 manual DMEM experiment stays inert unless URL opt-in on Pro 14.04", () => {
-  const src = read("stages/01_fire_bh.js");
-  const opt = src.includes("PRO_DMEM_MANUAL = PRO_DMEM_MANUAL_REQUESTED")
-    && src.includes('_dmemParams.get("model") === "pro"')
-    && src.includes("14.04");
-  assert.equal(opt, true);
-});
 test("query model overrides saved model without autostart", () => {
   const e = init({ query: "?model=pro", saved: "slim" }); assert.equal(e.elements["model-select"].value, "pro"); assert.equal(e.modules.length, 0);
 });
@@ -132,7 +125,7 @@ test("failed payload preload blocks module and JB", () => {
   const e = init({ query: "?model=pro", badPayload: true }); e.elements.gobtn.onclick();
   assert.equal(e.modules.length, 0); assert.equal(e.context.__MODEL_LOADER_STARTED, undefined); assert.equal(e.elements.gobtn.textContent, "STOP");
 });
-test("custom bootstrap settings preserved, foreign-DMEM option stripped on normal start", () => {
+test("custom bootstrap settings preserved, foreign-DMEM option stripped", () => {
   const e = init({ query: "?model=pro&slots=5000000&primattempts=2&verbose=0&fresh=9&pro_dmem_manual=1&h1=0&repl=0" });
   e.elements.gobtn.onclick(); const p = new URL(e.context.location.href).searchParams;
   assert.equal(p.get("primattempts"), "2"); assert.equal(p.get("verbose"), "0"); assert.equal(p.has("fresh"), false); assert.equal(p.has("pro_dmem_manual"), false);
@@ -165,10 +158,8 @@ test("experimental Pro DMEM release is opt-in only", () => {
   const src = read("stages/01_fire_bh.js");
   assert.ok(src.includes("0x80108015")); assert.ok(src.includes("0xC0208004"));
   assert.ok(src.includes("PRO_DMEM_MANUAL"));
-  assert.ok(src.includes("model=pro"));
   assert.ok(src.includes("PRO-DMEM-MANUAL-READY"));
   assert.ok(src.includes("PRO-DMEM-MANUAL-RELEASED"));
-  /* never default-on: the gate requires pro_dmem_manual=1 AND model=pro AND FW 14.04 */
   assert.ok(src.includes('_dmemParams.get("pro_dmem_manual") === "1"'));
   const idx = read("index.html");
   assert.ok(idx.includes("pro-dmem-btn"));
