@@ -154,6 +154,13 @@ test("one lazy own 8 MiB eviction allocation shared by three users", () => {
   assert.equal((src.match(/alloc\(8 \* 1024 \* 1024\)/g) || []).length, 1);
   assert.ok(src.includes("srEV = modelEvictAlloc()")); assert.ok(src.includes("EVB = modelEvictAlloc()")); assert.ok(src.includes("KEV = modelEvictAlloc()"));
 });
+test("failure view builds a copyable test report with a failure code", () => {
+  const idx = read("index.html");
+  assert.ok(idx.includes("TEST REPORT v1")); assert.ok(idx.includes("buildReport"));
+  assert.ok(idx.includes("PRO_NO_PLAN")); assert.ok(idx.includes("PRIMITIVE_FAIL"));
+  assert.ok(idx.includes("GATE_FAILED")); assert.ok(idx.includes("PRO_DMEM_HALT"));
+  assert.ok(idx.includes("__TEST_REPORT"));
+});
 test("experimental Pro DMEM release is opt-in only", () => {
   const src = read("stages/01_fire_bh.js");
   assert.ok(src.includes("0x80108015")); assert.ok(src.includes("0xC0208004"));

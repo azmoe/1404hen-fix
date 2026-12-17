@@ -80,7 +80,7 @@
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-af044413ace3"></script>
+<script src="./host.js?v=fw1404-a2f0b5b1a5fb"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
@@ -104,6 +104,7 @@
     <div id="rail"><div id="fill"></div></div>
     <div id="gostat"></div>
     <pre id="diag"></pre>
+    <pre id="reportbox" style="display:none"></pre>
     <div id="buildmsg"></div>
     <button id="updbtn" type="button">UPDATE / CLEAR CACHE</button>
     <div id="note">FW 14.04 only / one JB per boot / experimental Pro build<br>Pro: optional foreign DMEM release only after on-console confirmation. Not hardware-verified.</div>
@@ -263,6 +264,49 @@
     try{x.send(null);}catch(e){cb(0,null);}
   }
 
+  /* ---- TEST REPORT: turn a STOP into one copyable diagnostic block ---- */
+  function buildReport(k){
+    var hs=(window.__HOST&&window.__HOST.jb)?window.__HOST.jb.steps:[];
+    var last=(hs&&hs.length)?hs[hs.length-1]:null;
+    var tail=(k&&k.tail&&k.tail.length)?k.tail:[];
+    var text=String((k&&k.err)||"")+"\n"+(last&&last.res!=null?String(last.res):"")+"\n"+tail.join("\n");
+    var code="OTHER";
+    if(/NO-PLAN|PLAN-NONE|preflight: this boot's DMEM map cannot host/i.test(text))code="PRO_NO_PLAN";
+    else if(/NOTHING fired|halted BEFORE firing/i.test(text))code="HALTED_NOTHING_FIRED";
+    else if(/CORE-GIVE-UP|STEP4D-FAILED|WORKER-ONERROR|PRIMITIVE|AUTO-RETRY-GIVEUP|gave up after/i.test(text))code="PRIMITIVE_FAIL";
+    else if(/GATE=false|F_NOTPATCHED|gate FAILED/i.test(text))code="GATE_FAILED";
+    else if(/PRO-DMEM-MANUAL-HALT/i.test(text))code="PRO_DMEM_HALT";
+    else if(/PRO-DMEM-MANUAL-SKIP/i.test(text))code="PRO_DMEM_SKIP";
+    else if(/step \d+ \([^)]*\)/i.test(text)&&(/does not contain|GATE-FAILED/i.test(text)))code="GATE_FAILED";
+    if(code==="OTHER"&&/GATE-FAILED/i.test(text))code="GATE_FAILED";
+    var stage="",res="",ltx=tail.join("\n");
+    if(last)stage="step "+(last.n||"?")+" ("+(last.label||"?")+")";
+    if(last&&last.res!=null)res=String(last.res).slice(0,2000);
+    if(res.length>1400)res=res.slice(0,1400)+"...";
+    return "TEST REPORT v1\n"
+      +"build: "+((window.__BUILD)||"?")+"\n"
+      +"model: "+((window.__PS4_MODEL&&window.__PS4_MODEL.id)||"?")+" / FW "+((window.__PS4_MODEL&&window.__PS4_MODEL.firmware)||"?")+"\n"
+      +"pro_dmem: "+((window.__HOST&&window.__HOST.jb&&window.__HOST.jb.pro_dmem)?"requested":"off")+"\n"
+      +"code: "+code+"\n"
+      +"stage: "+(stage||"?")+"\n"
+      +"error: "+String((k&&k.err)||"").slice(0,700)+"\n"
+      +"answer: "+(res||"(none)")+"\n"
+      +"log_tail:\n"+(ltx?ltx:"(no log)")+"\n";
+  }
+  function finishFail(k){
+    b.className="bad";b.textContent="STOP";s.className="bad";s.textContent=k.err||"stopped";
+    var last=(k.steps&&k.steps.length)?k.steps[k.steps.length-1]:null;
+    var dt="";
+    if(last&&last.res!=null)dt+="console answer:\n"+last.res+"\n\n";
+    if(k.tail&&k.tail.length)dt+="log tail:\n"+k.tail.join("\n");
+    if(dt)dt+="\n\n";
+    dt+="TEST REPORT (select/copy this):\n"+buildReport(k);
+    document.body.className="err";
+    window.__TEST_REPORT=buildReport(k);
+    showDiag(dt);
+    try{ var rr=document.getElementById("reportbox"); if(rr)rr.textContent=window.__TEST_REPORT; }catch(e){}
+  }
+
   /* ARMING. Not pressable until the console's own REPL is long-polling
      GET /cmd -- that is what executes the stages, so arming on anything
      else would queue work nothing is listening for. */
@@ -318,16 +362,8 @@
             hideDiag();
           }else if(k.state==="failed"){
             clearInterval(poll);
-            f.className="bad";b.className="bad";b.textContent="STOP";
-            s.className="bad";s.textContent=k.err||"stopped";
-            /* On failure show the console's own last answer and the log
-               tail on the console's screen - no devtools on a PS4. */
-            var last=(k.steps&&k.steps.length)?k.steps[k.steps.length-1]:null;
-            var dt="";
-            if(last&&last.res!=null)dt+="console answer:\n"+last.res+"\n\n";
-            if(k.tail&&k.tail.length)dt+="log tail:\n"+k.tail.join("\n");
-            document.body.className="err";
-            showDiag(dt);
+            f.className="bad";
+            finishFail(k);
           }
         });
       },1000);
@@ -349,7 +385,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-af044413ace3"; // @bump-build
+  var BUILD = "fw1404-a2f0b5b1a5fb"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
