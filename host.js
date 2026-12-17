@@ -468,6 +468,7 @@
       return;
     }
     jb.model = model.id;
+    jb.pro_dmem = /[?&]pro_dmem_manual=1(?:&|$)/.test(String(location.search || ""));
     var from = 1;
     var m = /[?&]from=(\d+)/.exec(String(url));
     if (m) from = Math.max(1, Math.min(JB_STAGES.length, parseInt(m[1], 10)));
@@ -483,7 +484,7 @@
        first checkpoint (feedAdd / clearSaved on the first AA line) */
     try { noteRunStart(hhmmss() + " build " + (window.__BUILD || "?") +
       " model " + model.id + " run started"); } catch (e) { }
-    feedAdd("log", "MODEL  " + model.label + " (manual) / shared own 8 MiB buffer / no foreign DMEM release");
+    feedAdd("log", "MODEL  " + model.label + " (manual) / shared own 8 MiB buffer / foreign DMEM release " + (jb.pro_dmem ? "REQUESTED (confirm on console)" : "off"));
     reply(200, JSON.stringify({ ok: true, state: "running", from: from, total: JB_STAGES.length }),
       "application/json");
     jbRun(from);

@@ -19,10 +19,10 @@ let count = 0;
 function test(label, fn) { fn(); count++; console.log("PASS " + label); }
 function node(id) {
   return { id, value: "", disabled: false, textContent: "", className: "", style: {},
-    scrollHeight: 0, scrollTop: 0, focus() {}, addEventListener() {} };
+    scrollHeight: 0, scrollTop: 0, focus() {}, addEventListener() {}, onclick: null };
 }
 function environment({ ua = "Mozilla/5.0 (PlayStation 4 14.04)", query = "", saved = "", storageThrows = false, badPayload = false } = {}) {
-  const elements = Object.fromEntries(["model-select", "modelnote", "modeltop", "gobtn", "gostat", "fill", "diag", "r"].map((id) => [id, node(id)]));
+  const elements = Object.fromEntries(["model-select", "modelnote", "modeltop", "gobtn", "pro-dmem-btn", "gostat", "fill", "diag", "r"].map((id) => [id, node(id)]));
   const modules = [], requests = [], intervals = [], timeouts = [];
   const store = new Map(saved ? [["fw1404_console_model_v1", saved]] : []);
   const location = { origin: "https://example.test", protocol: "https:", host: "example.test", pathname: "/model-test/index.html", search: query };
@@ -49,6 +49,7 @@ function environment({ ua = "Mozilla/5.0 (PlayStation 4 14.04)", query = "", sav
   XHR.prototype.getResponseHeader = function () { return null; };
   XHR.prototype.getAllResponseHeaders = function () { return ""; };
   const context = vm.createContext({ console, Uint8Array, ArrayBuffer, URL, Promise, Date, JSON, XMLHttpRequest: XHR,
+    confirm: () => true,
     navigator: { userAgent: ua }, location, localStorage: storage,
     history: { replaceState(a, b, value) { const u = new URL(value, location.href); Object.assign(location, { pathname: u.pathname, search: u.search, href: u.href }); } },
     document: { getElementById(id) { return elements[id] || (elements[id] = node(id)); },
@@ -91,6 +92,29 @@ for (const model of ["pro", "slim", "fat"]) {
     assert.equal(e.context.location.search, "?model=" + model);
   });
 }
+test("Pro DMEM experiment button is hidden for non-Pro and off by default", () => {
+  const e = init({ query: "?model=slim" }); assert.equal(e.elements["pro-dmem-btn"].style.display, "none");
+  const p = init({ query: "?model=pro" }); assert.equal(p.context.__PS4_MODEL.foreignDmemRelease, false);
+  const params = new URL(p.context.location.href).searchParams; assert.equal(params.has("pro_dmem_manual"), false);
+});
+test("Pro DMEM experiment sets pro_dmem_manual=1 only after confirmation", () => {
+  const e = init({ query: "?model=pro" });
+  let asked = false; e.context.confirm = (msg) => { asked = /PRO DMEM TEST/.test(msg); return true; };
+  e.elements["pro-dmem-btn"].onclick();
+  const p = new URL(e.context.location.href).searchParams;
+  assert.equal(asked, true); assert.equal(p.get("pro_dmem_manual"), "1"); assert.equal(p.get("model"), "pro");
+  assert.equal(e.context.__PS4_MODEL.foreignDmemRelease, true);
+  const c = init({ query: "?model=pro" });
+  c.context.confirm = () => false; c.elements["pro-dmem-btn"].onclick();
+  assert.equal(c.modules.length, 0); assert.equal(new URL(c.context.location.href).searchParams.has("pro_dmem_manual"), false);
+});
+test("stage 01 manual DMEM experiment stays inert unless URL opt-in on Pro 14.04", () => {
+  const src = read("stages/01_fire_bh.js");
+  const opt = src.includes("PRO_DMEM_MANUAL = PRO_DMEM_MANUAL_REQUESTED")
+    && src.includes('_dmemParams.get("model") === "pro"')
+    && src.includes("14.04");
+  assert.equal(opt, true);
+});
 test("query model overrides saved model without autostart", () => {
   const e = init({ query: "?model=pro", saved: "slim" }); assert.equal(e.elements["model-select"].value, "pro"); assert.equal(e.modules.length, 0);
 });
@@ -108,7 +132,7 @@ test("failed payload preload blocks module and JB", () => {
   const e = init({ query: "?model=pro", badPayload: true }); e.elements.gobtn.onclick();
   assert.equal(e.modules.length, 0); assert.equal(e.context.__MODEL_LOADER_STARTED, undefined); assert.equal(e.elements.gobtn.textContent, "STOP");
 });
-test("custom bootstrap settings preserved, foreign-DMEM option stripped", () => {
+test("custom bootstrap settings preserved, foreign-DMEM option stripped on normal start", () => {
   const e = init({ query: "?model=pro&slots=5000000&primattempts=2&verbose=0&fresh=9&pro_dmem_manual=1&h1=0&repl=0" });
   e.elements.gobtn.onclick(); const p = new URL(e.context.location.href).searchParams;
   assert.equal(p.get("primattempts"), "2"); assert.equal(p.get("verbose"), "0"); assert.equal(p.has("fresh"), false); assert.equal(p.has("pro_dmem_manual"), false);
@@ -137,7 +161,19 @@ test("one lazy own 8 MiB eviction allocation shared by three users", () => {
   assert.equal((src.match(/alloc\(8 \* 1024 \* 1024\)/g) || []).length, 1);
   assert.ok(src.includes("srEV = modelEvictAlloc()")); assert.ok(src.includes("EVB = modelEvictAlloc()")); assert.ok(src.includes("KEV = modelEvictAlloc()"));
 });
-test("no foreign-DMEM release experiment merged", () => { assert.equal(read("stages/01_fire_bh.js").includes("0x80108015"), false); assert.equal(read("stages/01_fire_bh.js").includes("PRO_DMEM_MANUAL"), false); });
+test("experimental Pro DMEM release is opt-in only", () => {
+  const src = read("stages/01_fire_bh.js");
+  assert.ok(src.includes("0x80108015")); assert.ok(src.includes("0xC0208004"));
+  assert.ok(src.includes("PRO_DMEM_MANUAL"));
+  assert.ok(src.includes("model=pro"));
+  assert.ok(src.includes("PRO-DMEM-MANUAL-READY"));
+  assert.ok(src.includes("PRO-DMEM-MANUAL-RELEASED"));
+  /* never default-on: the gate requires pro_dmem_manual=1 AND model=pro AND FW 14.04 */
+  assert.ok(src.includes('_dmemParams.get("pro_dmem_manual") === "1"'));
+  const idx = read("index.html");
+  assert.ok(idx.includes("pro-dmem-btn"));
+  assert.ok(idx.includes("pro_dmem_manual=1"));
+});
 test("service-worker cache and manual clear are site-scoped", () => {
   assert.ok(read("sw.js").includes("key.indexOf(CACHE_PREFIX) === 0")); assert.ok(html.includes("rs[i].scope===(location.origin+location.pathname.replace"));
   assert.equal(html.includes('ks[i].indexOf("fw1404-")===0'), false);

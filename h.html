@@ -80,14 +80,14 @@
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-ba8eb4078e1a"></script>
+<script src="./host.js?v=fw1404-064d2207c3ab"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
     <div id="tag">PS4 HEN LOADER</div>
     <div id="buildtop">build</div>
     <h1>FW 14.04</h1>
-    <p id="sub">GoldHEN v2.4b19 / 8 gated steps / model compatibility test</p>
+    <p id="sub">GoldHEN v2.4b19 / 8 gated steps / Pro DMEM experiment</p>
     <div id="modeltop">Console model: not selected</div>
     <div id="modelbox">
       <label for="model-select">SELECT YOUR PS4 MODEL</label>
@@ -99,13 +99,14 @@
       </select>
       <p id="modelnote">Manual selection; the browser cannot identify Pro / Slim / Fat.</p>
     </div>
+    <button id="pro-dmem-btn" type="button" style="display:none;margin:10px 0 0;width:100%;padding:12px;border:1px solid #c33;background:#200;color:#f88;font:bold 15px monospace;cursor:pointer">RUN PRO DMEM TEST (experimental)</button>
     <button id="gobtn" disabled>SELECT MODEL</button>
     <div id="rail"><div id="fill"></div></div>
     <div id="gostat"></div>
     <pre id="diag"></pre>
     <div id="buildmsg"></div>
     <button id="updbtn" type="button">UPDATE / CLEAR CACHE</button>
-    <div id="note">FW 14.04 only / one JB per boot / isolated model-compat test<br>Pro compatibility is not hardware-verified. No foreign DMEM release.</div>
+    <div id="note">FW 14.04 only / one JB per boot / experimental Pro build<br>Pro: optional foreign DMEM release only after on-console confirmation. Not hardware-verified.</div>
   </section>
 </main>
 
@@ -130,7 +131,8 @@
       NOTE=document.getElementById("modelnote"),
       TOP=document.getElementById("modeltop"),
       BUTTON=document.getElementById("gobtn"),
-      STATUS=document.getElementById("gostat");
+      STATUS=document.getElementById("gostat"),
+      PROBTN=document.getElementById("pro-dmem-btn");
   var LABELS={pro:"PS4 Pro",slim:"PS4 Slim",fat:"PS4 Fat / Original"};
   var KEY="fw1404_console_model_v1";
   var PATH=location.pathname,locked=false;
@@ -155,22 +157,30 @@
       source:"manual",memoryProfile:"shared-8MiB",foreignDmemRelease:false}:null;
     TOP.textContent="Console model: "+(ok?LABELS[model]:"not selected")+" / FW "+(fw||"not detected");
     NOTE.textContent=model==="pro"?
-      "Pro: shared 8 MiB own buffer + payload preload. Kernel geometry is unchanged; hardware test required.":
+      "Pro: shared 8 MiB own buffer + payload preload. The DMEM release test is a separate optional step.":
       "Manual model selection. Same FW 14.04 offsets and all eight gates are retained.";
     BUTTON.disabled=!ok||fw!=="14.04";
     BUTTON.textContent=fw!=="14.04"?"FW 14.04 ONLY":(ok?"START LOADER":"SELECT MODEL");
+    if(PROBTN)PROBTN.style.display=(model==="pro"&&fw==="14.04")?"block":"none";
     if(fw!=="14.04")STATUS.textContent="Open on a PS4 with FW 14.04. Selecting a model does not override firmware.";
     else STATUS.textContent="Choose model, start loader, then press JB once when ready.";
   }
+  if(PROBTN)PROBTN.onclick=function(){
+    if(locked||SELECT.value!=="pro"||fw!=="14.04")return;
+    if(typeof confirm!=="function"||!confirm("PRO DMEM TEST (experimental)\n\nEnter the experimental Pro path: the stage will try to release up to 12 x 64 KiB DMEM blocks that may belong to another process. Video or browser may freeze and the console may need a reboot.\n\nContinue?"))return;
+    window.__startModelLoader(true);
+  };
   SELECT.onchange=update;
   window.__cleanBar=function(){
     var cfg=window.__PS4_MODEL;
     try{history.replaceState(null,"",PATH+(cfg?"?model="+cfg.id:""));}catch(e){}
   };
-  window.__startModelLoader=function(){
+  window.__startModelLoader=function(proDmem){
     if(locked||!window.__PS4_MODEL||fw!=="14.04")return;
     locked=true;SELECT.disabled=true;BUTTON.disabled=true;BUTTON.textContent="PRELOAD";
+    if(PROBTN)PROBTN.disabled=true;
     try{localStorage.setItem(KEY,window.__PS4_MODEL.id);}catch(e){}
+    try{localStorage.setItem("fw1404_pro_dmem_test_v1",proDmem?"1":"0");}catch(e){}
     function stop(msg){
       BUTTON.className="bad";BUTTON.textContent="STOP";STATUS.className="bad";
       STATUS.textContent=msg+" No primitive or kernel stage was started. Reload to retry.";
@@ -187,6 +197,13 @@
     var defaults={h1:"1",repl:"1",verbose:"1",slots:"5000000",primattempts:"3"};
     for(var name in defaults)if(!has[name])pairs.push(name+"="+defaults[name]);
     pairs.push("model="+window.__PS4_MODEL.id);
+    if(proDmem)pairs.push("pro_dmem_manual=1");
+    if(window.__PS4_MODEL.id==="pro"){
+      window.__PS4_MODEL.foreignDmemRelease=!!proDmem;
+      NOTE.textContent=proDmem?
+        "Pro: foreign DMEM release experiment enabled. Up to 12 x 64 KiB blocks may belong to another process.":
+        "Pro: shared 8 MiB own buffer + payload preload. The DMEM release test is a separate optional step.";
+    }
     try{history.replaceState(null,"",PATH+"?"+pairs.join("&"));}catch(e){stop("Cannot set loader configuration.");return;}
     /* Fetch once before the primitive. Old WebKit supports async ArrayBuffer
        XHR; H4.load shares these exact bytes instead of building responseText. */
@@ -332,7 +349,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-ba8eb4078e1a"; // @bump-build
+  var BUILD = "fw1404-064d2207c3ab"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
