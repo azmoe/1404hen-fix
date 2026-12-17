@@ -400,6 +400,9 @@ routes are answered in-page and never reach the Python server.
 - **SiSTRo** - [ko-fi.com/sistro/shop](https://ko-fi.com/sistro/shop)
 - **GoldHEN** - [github.com/GoldHEN](https://github.com/GoldHEN/)
 - **Scene-Collective/ps4-hen** - [github.com/Scene-Collective/ps4-hen](https://github.com/Scene-Collective/ps4-hen/tree/main)
+- **B33** - credit for the manual PS4 Pro (14.04) foreign-DMEM release
+  experiment (`?model=pro&pro_dmem_manual=1` in `stages/01_fire_bh.js`) and the
+  shared eviction-buffer / GoldHEN preload optimizations.
 
 And to everyone who stood by me and helped along the way.
 
