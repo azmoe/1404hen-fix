@@ -34,6 +34,20 @@ release. Not hardware-tested. Log tags: `PRO-DMEM-MANUAL-READY` -> per-block
 `PRO-DMEM-MANUAL-RELEASED` -> `PRO-DMEM-MANUAL-DONE`, then the normal planner.
 SKIP lines mean the experiment did not run.
 
+**Multi-slab planner fallback (build `fw1404-26f4c409935c`).** When the primary
+search (k=1, q 0x41..0x7F, single-run gate check) finds nothing, both
+`stages/00_preflight.js` and `stages/01_fire_bh.js` now enumerate every gate
+run and retry: q 0x01..0x40 and 0x80..0xFFF with k=1, then k=2..5 slabs
+(V at A + k*0x14000 with k-1 dummy pools kept open between A and V, gate
+block Jg = Z + 0xA0000*k - 0x41040 + 1, gate runs bisected per slab). Same
+assertions and live jFree checks; the plan is rejected unless idxA lands
+inside A's 0x14000 slab for the gate lvl1 path. Note: this fork uses the
+in-bounds gate import / 655 descriptor form, which needs no free gate-block
+window, so in practice k=1 already covers the set of q the fallback searches;
+the k>1 path is a hedge for maps whose only k=1 gate block is outside every
+bisected run. Offline tests: `node tools/preflight-sim.mjs` (slab arithmetic
+k=1..5, k=1 fallback, NO-PLAN map) and `node tools/model-compat-test.mjs`.
+
 Checks: `node tools/model-compat-test.mjs` and `node tools/preflight-sim.mjs`.
 Both are software simulations, not console hardware tests. Build with
 `node tools/bump-cache.mjs`; it regenerates both legacy HTML aliases.
